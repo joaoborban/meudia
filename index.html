@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Meu dia</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#fbf6ec">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<style>
+  html,body{margin:0;height:100%;background:#fbf6ec;color:#151413;font:16px/1.45 system-ui,sans-serif}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;display:block}
+  .chave{max-width:420px;margin:0 auto;padding:48px 20px}
+  .card{border:2.5px solid #151413;border-radius:16px;box-shadow:4px 4px 0 #151413;padding:18px;background:#fbf6ec}
+  h1{margin:0 0 8px;font-size:28px}
+  input{width:100%;box-sizing:border-box;font:inherit;padding:12px;border:2.5px solid #151413;border-radius:12px;margin:12px 0;background:#fff}
+  button{font:inherit;font-weight:700;padding:12px 18px;border:2.5px solid #151413;border-radius:12px;background:#ef6b55;box-shadow:3px 3px 0 #151413;cursor:pointer}
+  .erro{color:#b3261e;min-height:1.4em}
+</style>
+</head>
+<body>
+<script>
+  // Endereço público do app (sem a chave). A chave nunca fica nesta página:
+  // ela é pedida uma vez e guardada só neste aparelho (localStorage).
+  const APP = 'https://script.google.com/macros/s/AKfycbz9y_BQ6SnGKf9LM485KGWj2sHrdqIs2mFc0E9z1_C_OVNaaEkeUBcdchBzFVF3q_PXsg/exec';
+  const q = new URLSearchParams(location.search);
+  if (q.has('trocar')) localStorage.removeItem('meudia_k');
+  const k = localStorage.getItem('meudia_k');
+
+  if (k) {
+    const f = document.createElement('iframe');
+    f.src = APP + '?k=' + encodeURIComponent(k) + (q.get('a') === 'anotar' ? '&a=anotar' : '');
+    f.allow = 'clipboard-write; camera; microphone';
+    f.title = 'Meu dia';
+    document.body.appendChild(f);
+  } else {
+    document.body.innerHTML = `
+      <div class="chave"><div class="card">
+        <h1>Meu dia</h1>
+        <p>Cole aqui a chave do app, ou o link inteiro do atalho antigo (o que termina com <b>?k=...</b>). Só precisa fazer isso uma vez neste aparelho.</p>
+        <input id="c" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="chave ou link">
+        <div class="erro" id="e"></div>
+        <button id="b">Entrar</button>
+      </div></div>`;
+    const salvar = () => {
+      let v = document.getElementById('c').value.trim();
+      const m = v.match(/[?&]k=([A-Za-z0-9]+)/);
+      if (m) v = m[1];
+      if (!/^[A-Za-z0-9]{20,}$/.test(v)) { document.getElementById('e').textContent = 'Isso não parece a chave.'; return; }
+      localStorage.setItem('meudia_k', v);
+      location.replace(location.pathname + (q.get('a') === 'anotar' ? '?a=anotar' : ''));
+    };
+    document.getElementById('b').onclick = salvar;
+    document.getElementById('c').onkeydown = e => { if (e.key === 'Enter') salvar(); };
+  }
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
+</script>
+</body>
+</html>
