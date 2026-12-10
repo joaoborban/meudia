@@ -2,7 +2,7 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<title>Meu dia</title>
+<title>Agente</title>
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#fbf6ec">
 <meta name="robots" content="noindex, nofollow">
@@ -18,6 +18,15 @@
   input{width:100%;box-sizing:border-box;font:inherit;padding:12px;border:2.5px solid #151413;border-radius:12px;margin:12px 0;background:#fff}
   button{font:inherit;font-weight:700;padding:12px 18px;border:2.5px solid #151413;border-radius:12px;background:#ef6b55;box-shadow:3px 3px 0 #151413;cursor:pointer}
   .erro{color:#b3261e;min-height:1.4em}
+  #fala{position:fixed;inset:0;background:rgba(21,20,19,.55);display:flex;align-items:center;justify-content:center;z-index:9;padding:16px}
+  #fala[hidden]{display:none}
+  #fala .card{width:100%;max-width:440px}
+  #fala .ouv{font-weight:900;font-size:22px;margin:0 0 10px}
+  #fala .dot{display:inline-block;width:12px;height:12px;border-radius:50%;background:#ef6b55;margin-right:8px;animation:p 1s infinite}
+  @keyframes p{50%{opacity:.25}}
+  #fala textarea{width:100%;box-sizing:border-box;min-height:120px;font:inherit;padding:12px;border:2.5px solid #151413;border-radius:12px;background:#fff}
+  #fala .bts{display:flex;gap:10px;margin-top:12px}
+  #fala .sec{background:#fbf6ec}
 </style>
 </head>
 <body>
@@ -33,12 +42,13 @@
     const f = document.createElement('iframe');
     f.src = APP + '?k=' + encodeURIComponent(k) + (q.get('a') === 'anotar' ? '&a=anotar' : '');
     f.allow = 'clipboard-write; camera; microphone';
-    f.title = 'Meu dia';
+    f.title = 'Agente';
     document.body.appendChild(f);
+    ditado(f);
   } else {
     document.body.innerHTML = `
       <div class="chave"><div class="card">
-        <h1>Meu dia</h1>
+        <h1>Agente</h1>
         <p>Cole aqui a chave do app, ou o link inteiro do atalho antigo (o que termina com <b>?k=...</b>). Só precisa fazer isso uma vez neste aparelho.</p>
         <input id="c" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="chave ou link">
         <div class="erro" id="e"></div>
@@ -54,6 +64,46 @@
     };
     document.getElementById('b').onclick = salvar;
     document.getElementById('c').onkeydown = e => { if (e.key === 'Enter') salvar(); };
+  }
+  // Ditado por voz: roda aqui em cima (o app, dentro do Google, não tem acesso ao microfone).
+  function ditado(frame) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let app = null, pendente = null, rec = null, finalTxt = '';
+    const box = document.createElement('div');
+    box.id = 'fala'; box.hidden = true;
+    box.innerHTML = `<div class="card"><p class="ouv"><span class="dot"></span><span id="fs">Ouvindo…</span></p>
+      <textarea id="ft" placeholder="Fale. O texto aparece aqui."></textarea>
+      <div class="bts"><button id="fok">Pronto</button><button id="fno" class="sec">Cancelar</button></div></div>`;
+    document.body.appendChild(box);
+    const ft = box.querySelector('#ft'), fs = box.querySelector('#fs');
+    const manda = (msg) => { if (app) app.postMessage(msg, '*'); else pendente = msg; };
+    const fechar = () => { box.hidden = true; try { rec && rec.abort(); } catch (_) {} rec = null; };
+    const ouvir = () => {
+      if (!SR) { fs.textContent = 'Este navegador não tem ditado. Use o microfone do teclado.'; box.hidden = false; return; }
+      finalTxt = ''; ft.value = ''; fs.textContent = 'Ouvindo…'; box.hidden = false;
+      rec = new SR(); rec.lang = 'pt-BR'; rec.continuous = true; rec.interimResults = true;
+      rec.onresult = ev => {
+        let inter = '';
+        for (let i = ev.resultIndex; i < ev.results.length; i++) {
+          const r = ev.results[i];
+          if (r.isFinal) finalTxt += (finalTxt ? ' ' : '') + r[0].transcript.trim(); else inter += r[0].transcript;
+        }
+        ft.value = (finalTxt + ' ' + inter).trim();
+      };
+      rec.onerror = ev => { fs.textContent = ev.error === 'not-allowed' ? 'Microfone bloqueado. Libere nas permissões do Chrome.' : ev.error === 'no-speech' ? 'Não ouvi nada. Toque em Pronto ou Cancelar.' : 'Erro no ditado: ' + ev.error; };
+      rec.onend = () => { if (!box.hidden) fs.textContent = 'Parei de ouvir. Confira e toque em Pronto.'; };
+      try { rec.start(); } catch (_) {}
+    };
+    box.querySelector('#fok').onclick = () => { const t = ft.value.trim(); fechar(); manda(t ? { meudia: 'texto', texto: t } : { meudia: 'abrir' }); };
+    box.querySelector('#fno').onclick = fechar;
+    window.addEventListener('message', e => {
+      const d = e.data || {};
+      if (!d.meudia || !/(^|\.)googleusercontent\.com$/.test(new URL(e.origin).hostname)) return;
+      app = e.source;
+      if (d.meudia === 'pronto' && pendente) { app.postMessage(pendente, '*'); pendente = null; }
+      if (d.meudia === 'ditar') { app.postMessage({ meudia: 'ok' }, '*'); ouvir(); }
+    });
+    if (q.get('a') === 'ditar') ouvir();
   }
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js');
 </script>
